@@ -1,0 +1,517 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Fourier Phase Contrast Bench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a narrow control column beside the optical train, so every knob and its effect stay in one view.
+   Palette: cool lab grey and steel blue, with the 633 nm HeNe red kept for the beam and polarization only. */
+:root{
+  --bg:#EDF1F4;--surface:#FFFFFF;--sunken:#E3E9EE;--fg:#13202B;--muted:#55677A;--line:#C9D3DB;
+  --accent:#1D5E8A;--accent-fg:#FFFFFF;--laser:#C42F1B;
+  --font-d:'Space Grotesk',system-ui,sans-serif;--font-b:'Inter',system-ui,sans-serif;--font-m:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D141A;--surface:#141D25;--sunken:#0A1015;--fg:#E3EAEF;--muted:#8FA1AF;--line:#26333D;
+  --accent:#72B4E0;--accent-fg:#0B1218;--laser:#F0664D;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D141A;--surface:#141D25;--sunken:#0A1015;--fg:#E3EAEF;--muted:#8FA1AF;--line:#26333D;
+  --accent:#72B4E0;--accent-fg:#0B1218;--laser:#F0664D;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-b);font-size:14px;line-height:1.5}
+.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+header.top{margin-bottom:18px}
+.eyebrow{font-family:var(--font-m);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+h1{font-family:var(--font-d);font-weight:600;font-size:clamp(24px,4.2vw,36px);line-height:1.1;margin:0 0 8px;text-wrap:balance}
+.lede{max-width:68ch;margin:0;color:var(--muted)}
+.app{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:920px){.app{grid-template-columns:340px minmax(0,1fr);align-items:start}}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.card h2{font-family:var(--font-d);font-weight:500;font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-family:var(--font-m);font-weight:400;font-size:11px;color:var(--muted)}
+.row{display:grid;grid-template-columns:7.6rem minmax(0,1fr) 4.6rem;gap:6px 10px;align-items:center;margin-bottom:8px}
+.row>label{color:var(--muted);font-size:13px}
+.row.wide{grid-template-columns:7.6rem minmax(0,1fr)}
+.row output{font-family:var(--font-m);font-size:12px;text-align:right;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--accent);min-width:0}
+select{width:100%;min-width:0;font:inherit;font-size:13px;color:var(--fg);background:var(--sunken);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+button{font:inherit;font-size:13px;color:var(--accent-fg);background:var(--accent);border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button[aria-pressed=true]{background:var(--laser);color:#fff;border-color:var(--laser)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:8px;padding:14px 12px;text-align:center;color:var(--muted);cursor:pointer;margin-bottom:10px;background:var(--sunken)}
+.drop strong{display:block;color:var(--fg);font-weight:500}
+.drop.over,.drop:focus-within{border-color:var(--accent);color:var(--fg)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.info{font-size:12px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
+.chk{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.chk input{accent-color:var(--accent)}
+.stage{display:flex;flex-direction:column;gap:14px;min-width:0}
+.train{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px}
+.stg{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;min-width:0;flex:1 1 84px}
+.stg b{display:block;font-family:var(--font-d);font-weight:500;font-size:13px}
+.stg span{display:block;font-family:var(--font-m);font-size:11px;color:var(--muted)}
+.stg.act{border-color:var(--accent)}
+.stg.beam{border-color:var(--laser)}
+.stg.beam b{color:var(--laser)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+figure{margin:0;min-width:0}
+figure canvas{display:block;width:100%;max-width:100%;aspect-ratio:1;border-radius:8px;border:1px solid var(--line);background:var(--sunken)}
+figure canvas.px{image-rendering:pixelated}
+figcaption{font-size:12px;color:var(--muted);margin-top:5px}
+figcaption b{display:block;font-weight:500;color:var(--fg);font-size:13px}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.kpi .k{display:block;font-size:12px;color:var(--muted)}
+.kpi .v{display:block;font-family:var(--font-m);font-weight:500;font-size:18px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi.pol{display:flex;align-items:center;gap:10px}
+.kpi.pol svg{width:64px;height:64px;flex:none}
+.plots{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:720px){.plots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.plots canvas{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:560/300;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.note{font-size:13px;color:var(--muted);margin:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+details{font-size:13px;color:var(--muted)}
+details summary{cursor:pointer;color:var(--fg)}
+details ul{margin:8px 0 0;padding-left:18px}
+details li{margin-bottom:4px}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <p class="eyebrow">633 nm · 4f system · dye-doped nematic filter</p>
+  <h1>Fourier Phase Contrast Bench</h1>
+  <p class="lede">A transparent specimen is Fourier transformed, its zero order is phase shifted by a liquid crystal cell, and the camera sees the result. Load your own image as the specimen, then rotate the waveplate to move the filter phase and invert the contrast.</p>
+</header>
+
+<div class="app">
+<aside class="panel">
+  <section class="card">
+    <h2>Specimen <small>object plane</small></h2>
+    <label class="drop" id="drop" for="file"><strong>Load your specimen image</strong>Drop a file, paste an image, or click to choose<input class="vh" type="file" id="file" accept="image/*"></label>
+    <p class="info" id="fileinfo">Using the built-in cell. Your image is processed in this browser only.</p>
+    <div class="row wide"><label for="src">Source</label>
+      <select id="src"><option value="cell">Cell with nucleus</option><option value="onion">Onion cell tissue</option><option value="para">Paramecium-like</option><option value="pool">Etched square, λ/2 (paper)</option><option value="my" disabled>My image</option></select></div>
+    <div id="imgopts" hidden>
+      <div class="row wide"><label for="mode">Brightness means</label>
+        <select id="mode"><option value="auto">Auto from background</option><option value="bright">Bright is thick</option><option value="dark">Dark is thick</option></select></div>
+      <label class="chk"><input type="checkbox" id="bgs" checked>Subtract background level</label>
+      <div class="row"><label for="smo">Smoothing</label><input type="range" id="smo" min="0" max="4" step="0.25" value="1"><output id="smoo"></output></div>
+      <div class="row"><label for="gam">Contrast curve</label><input type="range" id="gam" min="0.4" max="2" step="0.05" value="1"><output id="gamo"></output></div>
+      <div class="row"><label for="tap">Edge taper</label><input type="range" id="tap" min="0" max="40" step="1" value="12"><output id="tapo"></output></div>
+    </div>
+    <div class="row"><label for="tm">Max thickness</label><input type="range" id="tm" min="0.2" max="10" step="0.1" value="3"><output id="tmo"></output></div>
+    <div class="row"><label for="dn">Index difference</label><input type="range" id="dn" min="0.005" max="0.6" step="0.005" value="0.03"><output id="dno"></output></div>
+    <div class="row wide"><label for="sgn">Specimen index</label>
+      <select id="sgn"><option value="1">Higher than surroundings (cell)</option><option value="-1">Lower (etched pool)</option></select></div>
+    <div class="row"><label for="sz">Size in field</label><input type="range" id="sz" min="10" max="90" step="1" value="30"><output id="szo"></output></div>
+    <div class="row"><label for="abs">Absorption</label><input type="range" id="abs" min="0" max="70" step="1" value="0"><output id="abso"></output></div>
+    <div class="row wide"><label for="gr">Grid</label>
+      <select id="gr"><option value="128">128 × 128 (fast)</option><option value="256">256 × 256 (sharper)</option></select></div>
+  </section>
+
+  <section class="card">
+    <h2>Waveplate <small>before the specimen</small></h2>
+    <div class="row wide"><label for="wp">Plate</label>
+      <select id="wp"><option value="0">None</option><option value="1" selected>Half-wave plate</option><option value="2">Quarter-wave plate</option></select></div>
+    <div class="row"><label for="wb">Angle β</label><input type="range" id="wb" min="0" max="90" step="1" value="0"><output id="wbo"></output></div>
+    <div class="bar"><button type="button" class="ghost" id="play" aria-pressed="false">Sweep β</button><span class="note" id="playnote">Plays 0° to 90° and repeats.</span></div>
+    <div class="row"><label for="we">Retardance error</label><input type="range" id="we" min="-60" max="60" step="1" value="0"><output id="weo"></output></div>
+  </section>
+
+  <section class="card">
+    <h2>Fourier-plane filter <small>LC cell</small></h2>
+    <div class="row wide"><label for="fl">Filter</label>
+      <select id="fl"><option value="none">None (bright field)</option><option value="zp">Ideal Zernike, +π/2</option><option value="zm">Ideal Zernike, −π/2</option><option value="dye" selected>Dye-doped LC (Porras-Aguilar)</option><option value="tn">Twisted-nematic LC (Yelleswarapu)</option></select></div>
+    <div class="row"><label for="pw">Beam power</label><input type="range" id="pw" min="1" max="10" step="0.5" value="4"><output id="pwo"></output></div>
+    <div class="row"><label for="sg">Spot spread</label><input type="range" id="sg" min="0" max="3" step="0.25" value="1"><output id="sgo"></output></div>
+  </section>
+</aside>
+
+<section class="stage">
+  <div class="train" aria-label="Optical train">
+    <div class="stg beam"><b>Laser</b><span>633 nm</span></div>
+    <div class="stg act"><b>λ plate</b><span id="sp"></span></div>
+    <div class="stg"><b>Specimen</b><span>object plane</span></div>
+    <div class="stg"><b>Lens L1</b><span>f</span></div>
+    <div class="stg act"><b>LC cell</b><span id="sf"></span></div>
+    <div class="stg"><b>Lens L2</b><span>f</span></div>
+    <div class="stg"><b>CCD</b><span>image plane</span></div>
+  </div>
+
+  <div class="grid">
+    <figure><canvas id="c1" class="px" width="128" height="128"></canvas><figcaption><b>Specimen thickness</b>white is thickest</figcaption></figure>
+    <figure><canvas id="c2" class="px" width="64" height="64"></canvas><figcaption><b>Fourier plane intensity</b>log scale, centre crop</figcaption></figure>
+    <figure><canvas id="c3" class="px" width="64" height="64"></canvas><figcaption><b>LC filter phase</b>blue negative, red positive</figcaption></figure>
+    <figure><canvas id="c4" width="128" height="128"></canvas><figcaption><b>Bright field image</b>mid-grey is background</figcaption></figure>
+    <figure><canvas id="c5" width="128" height="128"></canvas><figcaption><b>Phase contrast image</b>mid-grey is background</figcaption></figure>
+    <figure>
+      <div class="row wide" style="margin:0 0 6px"><label for="row" style="font-size:12px">Profile row</label><input type="range" id="row" min="0" max="100" step="1" value="50"></div>
+      <figcaption><b>Orange line on both images</b>marks the profile row below</figcaption>
+    </figure>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi pol">
+      <svg viewBox="0 0 120 120" role="img" aria-label="Polarization state at the LC cell">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="1"/>
+        <line x1="8" y1="60" x2="112" y2="60" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 4"/>
+        <path id="pe" fill="none" stroke="var(--laser)" stroke-width="3.5" stroke-linejoin="round"/>
+      </svg>
+      <div><span class="k" style="display:block;font-size:12px;color:var(--muted)">Along / across rubbing</span><span class="v" id="k1" style="font-family:var(--font-m);font-weight:500;font-size:16px"></span></div>
+    </div>
+    <div class="kpi"><span class="k">Zero-order phase θ0</span><span class="v" id="k2"></span></div>
+    <div class="kpi"><span class="k">Zero-order power</span><span class="v" id="k3"></span></div>
+    <div class="kpi"><span class="k">Peak object phase</span><span class="v" id="k4"></span></div>
+    <div class="kpi"><span class="k">Fill factor</span><span class="v" id="k5"></span></div>
+    <div class="kpi"><span class="k">Phase contrast C</span><span class="v" id="k6"></span></div>
+    <div class="kpi"><span class="k">Bright field C</span><span class="v" id="k7"></span></div>
+  </div>
+  <p class="note" id="nt"></p>
+
+  <div class="plots">
+    <div class="card"><h2>Intensity profile <small>along the marked row</small></h2><canvas id="cp" width="560" height="300"></canvas></div>
+    <div class="card"><h2>Contrast versus plate angle <small>like Fig. 5 of the paper</small></h2>
+      <canvas id="csw" width="560" height="300"></canvas>
+      <div class="bar" style="margin:8px 0 0"><button type="button" id="sw">Compute sweep</button><span class="note" id="swnote">Runs 0° to 90° in 3° steps with the current settings.</span></div></div>
+  </div>
+
+  <details>
+    <summary>How this is modelled, and what it leaves out</summary>
+    <ul>
+      <li>The specimen becomes a pure phase object, φ = 2π·Δn·t/λ at 633 nm, from your thickness map. Absorption adds an amplitude term.</li>
+      <li>The Fourier plane is a 2D FFT. The filter multiplies it by e^(iθ), where θ follows the Fourier intensity profile (unsaturated), and an inverse FFT gives the camera image.</li>
+      <li>The waveplate acts through a Jones calculation. The dye-doped cell phase is θ0 = cos²Ψ·ΔΦ_N + sin²Ψ·ΔΦ_P, which is Eq. (4) of the paper written with the intensity fractions along and across the rubbing direction.</li>
+      <li>ΔΦ_N and ΔΦ_P are approximate readings of the paper's Fig. 2 (Z-scan, 633 nm) and interpolated against power. Recalibrate them in your own microscope.</li>
+      <li>The twisted-nematic filter is a threshold model of the fixed π/2 shift between the isotropic centre and the weak diffracted light. Its profile is not given in the review paper.</li>
+      <li>The zero-order phase is applied as if the beam wrote the filter without saturation. Scattering, out-of-focus blur and image noise are not modelled.</li>
+      <li>Photos are converted to grey levels and treated as thickness, so the result shows the optics acting on your pattern, not a measurement of the real sample.</li>
+    </ul>
+  </details>
+</section>
+</div>
+</div>
+
+<script>
+var PI=Math.PI,LAM=633,N=0,H=0,NN=0,R=0.3,phiMax=0,objVer=0,haveObj=false;
+var brev,COS,SIN,tr_,ti_,T,Sre,Sim,Bf,IF,th,Fre,Fim,Ii;
+var userImg=null,userName='',cache={key:'',shape:null},lastRow=null,lastSweep=null,raf=0,pendFull=0;
+function $(i){return document.getElementById(i);}
+
+/* ---------- FFT ---------- */
+function setN(n){
+  var lg=Math.round(Math.log(n)/Math.LN2),i,b,k;
+  N=n;H=n/2;NN=n*n;
+  brev=new Uint16Array(n);
+  for(i=0;i<n;i++){var r=0,x=i;for(b=0;b<lg;b++){r=(r<<1)|(x&1);x>>=1;}brev[i]=r;}
+  COS=new Float64Array(n/2);SIN=new Float64Array(n/2);
+  for(k=0;k<n/2;k++){COS[k]=Math.cos(2*PI*k/n);SIN[k]=-Math.sin(2*PI*k/n);}
+  tr_=new Float64Array(n);ti_=new Float64Array(n);
+  T=new Float64Array(NN);Sre=new Float64Array(NN);Sim=new Float64Array(NN);Bf=new Float64Array(NN);
+  IF=new Float64Array(NN);th=new Float64Array(NN);Fre=new Float64Array(NN);Fim=new Float64Array(NN);Ii=new Float64Array(NN);
+  ['c1','c4','c5'].forEach(function(id){$(id).width=n;$(id).height=n;});
+  ['c2','c3'].forEach(function(id){$(id).width=n/2;$(id).height=n/2;});
+  cache.key='';
+}
+function fft1(re,im,inv){
+  var i,j,t,len,half,step,k,a,b,wr,wi,tr,ti;
+  for(i=0;i<N;i++){j=brev[i];if(j>i){t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(len=2;len<=N;len<<=1){half=len>>1;step=N/len;
+    for(i=0;i<N;i+=len){for(k=0;k<half;k++){
+      wr=COS[k*step];wi=inv?-SIN[k*step]:SIN[k*step];a=i+k;b=a+half;
+      tr=re[b]*wr-im[b]*wi;ti=re[b]*wi+im[b]*wr;
+      re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;}}}
+  if(inv){for(i=0;i<N;i++){re[i]/=N;im[i]/=N;}}
+}
+function fft2(re,im,inv){
+  var i,j;
+  for(j=0;j<N;j++){for(i=0;i<N;i++){tr_[i]=re[j*N+i];ti_[i]=im[j*N+i];}fft1(tr_,ti_,inv);for(i=0;i<N;i++){re[j*N+i]=tr_[i];im[j*N+i]=ti_[i];}}
+  for(i=0;i<N;i++){for(j=0;j<N;j++){tr_[j]=re[j*N+i];ti_[j]=im[j*N+i];}fft1(tr_,ti_,inv);for(j=0;j<N;j++){re[j*N+i]=tr_[j];im[j*N+i]=ti_[j];}}
+}
+
+/* ---------- helpers ---------- */
+function sstep(a,b,x){var t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
+function g2(x,y,cx,cy,s){return Math.exp(-((x-cx)*(x-cx)+(y-cy)*(y-cy))/(2*s*s));}
+function fmt(v,d){return (v>=0?'+':'')+v.toFixed(d);}
+function blurCyc(m,s){
+  var out=new Float64Array(NN),r,w=[],sum=0,k,i,j,a,tmp;
+  if(s<0.05){out.set(m);return out;}
+  r=Math.ceil(3*s);for(k=-r;k<=r;k++){var v=Math.exp(-k*k/(2*s*s));w.push(v);sum+=v;}
+  tmp=new Float64Array(NN);
+  for(j=0;j<N;j++)for(i=0;i<N;i++){a=0;for(k=-r;k<=r;k++)a+=w[k+r]*m[j*N+((i+k+N*4)%N)];tmp[j*N+i]=a/sum;}
+  for(j=0;j<N;j++)for(i=0;i<N;i++){a=0;for(k=-r;k<=r;k++)a+=w[k+r]*tmp[((j+k+N*4)%N)*N+i];out[j*N+i]=a/sum;}
+  return out;
+}
+function blurWH(m,w,h,s){
+  var out=new Float64Array(w*h),tmp=new Float64Array(w*h),r=Math.ceil(3*s),wt=[],sum=0,k,x,y,a,xx,yy;
+  for(k=-r;k<=r;k++){var v=Math.exp(-k*k/(2*s*s));wt.push(v);sum+=v;}
+  for(y=0;y<h;y++)for(x=0;x<w;x++){a=0;for(k=-r;k<=r;k++){xx=Math.max(0,Math.min(w-1,x+k));a+=wt[k+r]*m[y*w+xx];}tmp[y*w+x]=a/sum;}
+  for(y=0;y<h;y++)for(x=0;x<w;x++){a=0;for(k=-r;k<=r;k++){yy=Math.max(0,Math.min(h-1,y+k));a+=wt[k+r]*tmp[yy*w+x];}out[y*w+x]=a/sum;}
+  return out;
+}
+function interp(xs,ys,x){var i;if(x<=xs[0])return ys[0];for(i=1;i<xs.length;i++){if(x<=xs[i])return ys[i-1]+(ys[i]-ys[i-1])*(x-xs[i-1])/(xs[i]-xs[i-1]);}return ys[ys.length-1];}
+/* approximate readings of Fig. 2 (Porras-Aguilar et al.): phase at 0 and 90 degrees versus power in mW */
+var PX=[0,1,2,4,6,8,10],PN=[0,-0.2,-0.55,-0.93,-1.28,-1.52,-1.77],PP=[0,0.03,0.05,0.13,0.23,0.37,0.57];
+
+/* ---------- specimens ---------- */
+function buildSynth(type){
+  var mx=0,i,j,x,y,t,k;
+  for(j=0;j<N;j++)for(i=0;i<N;i++){x=(i-H)/H;y=(j-H)/H;t=0;
+    if(type==='cell'){
+      var ex=x/(0.95*R),ey=y/(0.75*R),r2=ex*ex+ey*ey,body=r2<1?Math.sqrt(1-r2):0;
+      t=0.55*body;
+      if(body>0){var ins=sstep(0,0.2,body);
+        t+=ins*(0.45*g2(x,y,0.12*R,-0.05*R,0.22*R)+0.25*g2(x,y,0.12*R,-0.05*R,0.07*R)+0.3*(g2(x,y,-0.4*R,0.25*R,0.09*R)+g2(x,y,-0.25*R,-0.35*R,0.09*R)+g2(x,y,0.45*R,0.3*R,0.09*R)));}
+    }else if(type==='onion'){
+      var u=x/(1.4*R),v=y/(1.4*R);
+      if(Math.abs(u)<1.05&&Math.abs(v)<1.05){
+        var hh=0.62,ww=0.55,row=Math.floor((v+1)/hh),fv=(v+1)/hh-row,uo=u+(((row%2)+2)%2)*ww/2,col=Math.floor((uo+1)/ww),fu=(uo+1)/ww-col;
+        var du=Math.min(fu,1-fu)*ww,dv=Math.min(fv,1-fv)*hh,d=Math.min(du,dv),cu=(fu-0.5)*ww,cv=(fv-0.5)*hh;
+        t=(0.18+0.8*Math.exp(-(d/0.04)*(d/0.04))+0.35*Math.exp(-((cu-0.04)*(cu-0.04)+cv*cv)/(2*0.07*0.07)))*sstep(1.05,0.92,Math.max(Math.abs(u),Math.abs(v)));}
+    }else if(type==='para'){
+      var A=0.61,ca=Math.cos(A),sa=Math.sin(A),xr=x*ca+y*sa,yr=-x*sa+y*ca,b=0.38*R*(1-0.3*xr/R),q2=(xr/R)*(xr/R)+(yr/b)*(yr/b),bd=q2<1?Math.sqrt(1-q2):0;
+      t=0.6*bd;
+      if(bd>0){var is=sstep(0,0.2,bd);
+        t-=is*0.25*Math.exp(-(yr-0.05*R)*(yr-0.05*R)/(2*0.05*R*0.05*R))*sstep(-0.1*R,0,xr)*sstep(0.5*R,0.3*R,xr);
+        t+=is*(0.4*g2(xr,yr,-0.1*R,0,0.17*R)-0.2*g2(xr,yr,0.55*R,0,0.07*R)-0.2*g2(xr,yr,-0.6*R,0.05*R,0.07*R));}
+      var rr=Math.sqrt(q2),ang=Math.atan2(yr/b,xr/R);
+      t+=0.1*(0.5+0.5*Math.cos(40*ang))*Math.exp(-((rr-1.04)/0.07)*((rr-1.04)/0.07));
+      if(t<0)t=0;
+    }else{
+      t=sstep(0.9*R+0.012,0.9*R-0.012,Math.max(Math.abs(x),Math.abs(y)));
+    }
+    k=j*N+i;T[k]=t;if(t>mx)mx=t;}
+  if(mx>0)for(i=0;i<NN;i++)T[i]/=mx;
+}
+function buildFromImage(){
+  var s=Math.max(8,Math.min(N,Math.round(+$('sz').value/100*N)));
+  var iw=userImg.naturalWidth||userImg.width,ih=userImg.naturalHeight||userImg.height;
+  var sc=Math.min(s/iw,s/ih),w=Math.max(4,Math.round(iw*sc)),h=Math.max(4,Math.round(ih*sc));
+  var oc=document.createElement('canvas');oc.width=w;oc.height=h;
+  var c=oc.getContext('2d',{willReadFrequently:true});
+  c.imageSmoothingQuality='high';c.fillStyle='#fff';c.fillRect(0,0,w,h);c.drawImage(userImg,0,0,w,h);
+  var d=c.getImageData(0,0,w,h).data,g=new Float64Array(w*h),k,x,y;
+  for(k=0;k<w*h;k++)g[k]=(0.2126*d[4*k]+0.7152*d[4*k+1]+0.0722*d[4*k+2])/255;
+  var ring=[];
+  for(y=0;y<h;y++)for(x=0;x<w;x++)if(x<3||y<3||x>=w-3||y>=h-3)ring.push(g[y*w+x]);
+  ring.sort(function(a,b){return a-b;});
+  var bg=ring[ring.length>>1],mode=$('mode').value,inv=mode==='dark'||(mode==='auto'&&bg>0.5),bgs=$('bgs').checked;
+  var v=new Float64Array(w*h);
+  for(k=0;k<w*h;k++)v[k]=bgs?Math.max(0,inv?bg-g[k]:g[k]-bg):(inv?1-g[k]:g[k]);
+  var sm=+$('smo').value;if(sm>0)v=blurWH(v,w,h,sm);
+  var srt=Float64Array.from(v).sort(),p=srt[Math.floor(0.995*(srt.length-1))];
+  if(p<=1e-6)p=srt[srt.length-1];
+  var gam=+$('gam').value,tp=Math.round(+$('tap').value/100*Math.min(w,h)/2),ox=H-(w>>1),oy=H-(h>>1),mx=0,val,de,wg;
+  if(p>1e-6){
+    for(y=0;y<h;y++)for(x=0;x<w;x++){
+      val=Math.pow(Math.min(1,v[y*w+x]/p),gam);
+      if(tp>0){de=Math.min(x,w-1-x,y,h-1-y);wg=sstep(0,tp,de);val*=wg;}
+      k=(oy+y)*N+ox+x;
+      if(k>=0&&k<NN&&ox+x>=0&&ox+x<N){T[k]=val;if(val>mx)mx=val;}}
+    if(mx>0)for(k=0;k<NN;k++)T[k]/=mx;
+  }
+  return userName+' · '+iw+'×'+ih+' px · background '+bg.toFixed(2)+' · '+(inv?'dark':'bright')+' is thick'+(p<=1e-6?'. Nothing stands out from the background; try turning off background subtraction.':'');
+}
+function obj(){
+  var n=+$('gr').value;if(n!==N||!T)setN(n);
+  var src=$('src').value,info='',i;
+  R=+$('sz').value/100;
+  T.fill(0);
+  if(src==='my'&&userImg)info=buildFromImage();
+  else{buildSynth(src==='my'?'cell':src);info={cell:'Built-in cell with a nucleus.',onion:'Built-in onion cell tissue.',para:'Built-in Paramecium-like cell.',pool:'Built-in etched square, as in the paper. Choose "My image" above after loading a file.'}[src==='my'?'cell':src];}
+  $('fileinfo').textContent=info;
+  var tm=+$('tm').value,dn=+$('dn').value,sg=+$('sgn').value,A=+$('abs').value/100,k0=sg*2*PI*dn*tm*1000/LAM,ph,a;
+  phiMax=k0;
+  for(i=0;i<NN;i++){ph=k0*T[i];a=1-A*T[i];Sre[i]=a*Math.cos(ph);Sim[i]=a*Math.sin(ph);Bf[i]=a*a;}
+  fft2(Sre,Sim,false);
+  for(i=0;i<NN;i++)IF[i]=Sre[i]*Sre[i]+Sim[i]*Sim[i];
+  objVer++;
+}
+
+/* ---------- optics ---------- */
+function jones(wp,wbDeg,we){
+  var b=wbDeg*PI/180,cb=Math.cos(b),sb=Math.sin(b),G=(wp===1?PI:PI/2)+we*PI/180,r={Exr:1,Exi:0,Eyr:0,Eyi:0};
+  if(wp>0){r.Exr=cb*cb+sb*sb*Math.cos(G);r.Exi=sb*sb*Math.sin(G);r.Eyr=sb*cb*(1-Math.cos(G));r.Eyi=-sb*cb*Math.sin(G);}
+  r.Ix=r.Exr*r.Exr+r.Exi*r.Exi;r.Iy=r.Eyr*r.Eyr+r.Eyi*r.Eyi;
+  return r;
+}
+function shapeFor(fl,sg){
+  var key=fl+'|'+sg+'|'+objVer+'|'+N;
+  if(cache.key===key)return cache.shape;
+  var sh=new Float64Array(NN),i;
+  if(fl==='zp'||fl==='zm'){sh[0]=1;}
+  else if(fl==='dye'||fl==='tn'){
+    var M=new Float64Array(NN);for(i=0;i<NN;i++)M[i]=IF[i]/IF[0];
+    var Bn=blurCyc(M,sg),b0=Bn[0],bn;
+    for(i=0;i<NN;i++){bn=Bn[i]/b0;sh[i]=fl==='dye'?Math.min(1,Math.max(0,bn)):(bn<0.05?1:0);}
+  }
+  cache.key=key;cache.shape=sh;return sh;
+}
+function theta0(fl,pw,J){
+  if(fl==='none')return 0;
+  if(fl==='zp'||fl==='tn')return PI/2;
+  if(fl==='zm')return -PI/2;
+  return J.Ix*interp(PX,PN,pw)+J.Iy*interp(PX,PP,pw);
+}
+function runFilter(t0,sh){
+  var i,t,c,s;
+  for(i=0;i<NN;i++){t=t0*sh[i];th[i]=t;
+    if(t===0){Fre[i]=Sre[i];Fim[i]=Sim[i];}
+    else{c=Math.cos(t);s=Math.sin(t);Fre[i]=Sre[i]*c-Sim[i]*s;Fim[i]=Sre[i]*s+Sim[i]*c;}}
+  fft2(Fre,Fim,true);
+  for(i=0;i<NN;i++)Ii[i]=Fre[i]*Fre[i]+Fim[i]*Fim[i];
+}
+function stats(I){
+  var so=0,no=0,si=0,ni=0,sa=0,k;
+  for(k=0;k<NN;k++){sa+=I[k];if(T[k]<0.03){so+=I[k];no++;}else if(T[k]>0.3){si+=I[k];ni++;}}
+  var Io=no>20?so/no:sa/NN,Ic=ni?si/ni:Io;
+  return {Io:Io,C:(Ic+Io)>0?(Ic-Io)/(Ic+Io):0};
+}
+
+/* ---------- drawing ---------- */
+function cols(){var s=getComputedStyle(document.documentElement);function g(n){return s.getPropertyValue(n).trim();}
+  return {fg:g('--fg'),mu:g('--muted'),ln:g('--line'),ac:g('--accent'),lz:g('--laser')};}
+function axes(c,k,L,Rr,Tp,B,yt,xt,xlab){
+  c.strokeStyle=k.ln;c.fillStyle=k.mu;c.lineWidth=1;c.font='14px Inter, sans-serif';
+  c.beginPath();c.moveTo(L,Tp);c.lineTo(L,B);c.lineTo(Rr,B);c.stroke();
+  c.textAlign='right';yt.forEach(function(t){c.fillText(t[1],L-6,t[0]+5);c.beginPath();c.moveTo(L-3,t[0]);c.lineTo(L,t[0]);c.stroke();});
+  c.textAlign='center';xt.forEach(function(t){c.fillText(t[1],t[0],B+18);c.beginPath();c.moveTo(t[0],B);c.lineTo(t[0],B+3);c.stroke();});
+  c.fillText(xlab,(L+Rr)/2,B+34);
+}
+function drawProfile(){
+  if(!lastRow)return;
+  var cv=$('cp'),c=cv.getContext('2d'),W=cv.width,Hh=cv.height,k=cols(),L=46,Rr=W-14,Tp=16,B=Hh-42,mx=lastRow.mx;
+  c.clearRect(0,0,W,Hh);
+  function py(v){return B-Math.min(v,mx)/mx*(B-Tp);}
+  var yt=[[py(0),'0'],[py(1),'1'],[py(mx),mx.toFixed(1)]];
+  axes(c,k,L,Rr,Tp,B,yt,[[L,'0'],[(L+Rr)/2,'half'],[Rr,'end']],'Position along the row');
+  c.setLineDash([4,4]);c.strokeStyle=k.ln;c.beginPath();c.moveTo(L,py(1));c.lineTo(Rr,py(1));c.stroke();c.setLineDash([]);
+  function line(arr,col,w){c.strokeStyle=col;c.lineWidth=w;c.beginPath();for(var i=0;i<arr.length;i++){var x=L+i/(arr.length-1)*(Rr-L),y=py(arr[i]);if(i)c.lineTo(x,y);else c.moveTo(x,y);}c.stroke();}
+  line(lastRow.bf,k.mu,1.5);line(lastRow.pc,k.ac,2.5);
+  c.font='14px Inter, sans-serif';c.textAlign='right';
+  c.fillStyle=k.ac;c.fillText('Phase contrast',Rr-4,Tp+14);c.fillStyle=k.mu;c.fillText('Bright field',Rr-4,Tp+32);
+}
+function drawSweep(){
+  var cv=$('csw'),c=cv.getContext('2d'),W=cv.width,Hh=cv.height,k=cols(),L=46,Rr=W-14,Tp=16,B=Hh-42;
+  c.clearRect(0,0,W,Hh);
+  var m=0.2,i;
+  if(lastSweep)for(i=0;i<lastSweep.cs.length;i++)m=Math.max(m,Math.abs(lastSweep.cs[i]));
+  m=Math.min(1,Math.ceil(m*10)/10);
+  function px(b){return L+b/90*(Rr-L);}
+  function py(v){return (Tp+B)/2-v/m*(B-Tp)/2;}
+  axes(c,k,L,Rr,Tp,B,[[py(m),'+'+m.toFixed(1)],[py(0),'0'],[py(-m),'−'+m.toFixed(1)]],[[px(0),'0°'],[px(30),'30°'],[px(60),'60°'],[px(90),'90°']],'Plate angle β');
+  c.setLineDash([4,4]);c.strokeStyle=k.ln;c.beginPath();c.moveTo(L,py(0));c.lineTo(Rr,py(0));c.stroke();c.setLineDash([]);
+  if(!lastSweep){c.fillStyle=k.mu;c.font='15px Inter, sans-serif';c.textAlign='center';c.fillText('Press Compute sweep to plot this curve',(L+Rr)/2,(Tp+B)/2-10);return;}
+  c.strokeStyle=k.ac;c.lineWidth=2.5;c.beginPath();
+  for(i=0;i<lastSweep.cs.length;i++){var x=px(lastSweep.bs[i]),y=py(lastSweep.cs[i]);if(i)c.lineTo(x,y);else c.moveTo(x,y);}
+  c.stroke();
+  var cur=+$('wb').value,cc=lastSweep.cs[0],j,best=1e9;
+  for(j=0;j<lastSweep.bs.length;j++){if(Math.abs(lastSweep.bs[j]-cur)<best){best=Math.abs(lastSweep.bs[j]-cur);cc=lastSweep.cs[j];}}
+  c.strokeStyle=k.lz;c.lineWidth=1;c.beginPath();c.moveTo(px(cur),Tp);c.lineTo(px(cur),B);c.stroke();
+  c.fillStyle=k.lz;c.beginPath();c.arc(px(cur),py(cc),5,0,2*PI);c.fill();
+}
+
+var OUT={tm:function(v){return v.toFixed(1)+' µm';},dn:function(v){return v.toFixed(3);},sz:function(v){return v+'%';},abs:function(v){return v+'%';},
+  smo:function(v){return v.toFixed(2)+' px';},gam:function(v){return v.toFixed(2);},tap:function(v){return v+'%';},
+  wb:function(v){return v+'°';},we:function(v){return v+'°';},pw:function(v){return v.toFixed(1)+' mW';},sg:function(v){return v.toFixed(2)+' px';}};
+var NOTES={
+  dye:'Dye-doped LC: the plate sets the polarization, which sets the sign and size of the zero-order phase. Rotate β to invert the contrast.',
+  tn:'Twisted-nematic LC: the strong centre turns isotropic and the weak diffracted light keeps a fixed π/2 relative phase, so the waveplate has no effect.',
+  none:'No filter: a pure phase object gives uniform intensity, so it is invisible in bright field unless it absorbs light.',
+  zp:'Ideal Zernike plate: a fixed +π/2 on the zero order. The waveplate has no effect.',
+  zm:'Ideal Zernike plate: a fixed −π/2 on the zero order. The waveplate has no effect.'};
+
+function render(){
+  var wp=+$('wp').value,wb=+$('wb').value,we=+$('we').value,fl=$('fl').value,pw=+$('pw').value,sg=+$('sg').value,i,j,k,p,v,gr,cv,ctx,id,d;
+  for(var key in OUT)$(key+'o').textContent=OUT[key](+$(key).value);
+  var J=jones(wp,wb,we),t0=theta0(fl,pw,J),sh=shapeFor(fl,sg);
+  runFilter(t0,sh);
+  var sI=stats(Ii),sB=stats(Bf),Io=sI.Io,tot=0,fillN=0,h2=N/2,q=N/4;
+  for(i=0;i<NN;i++){tot+=IF[i];if(T[i]>0.05)fillN++;}
+  function cvs(n,w){cv=$(n);ctx=cv.getContext('2d');id=ctx.createImageData(w,w);return id.data;}
+  d=cvs('c1',N);for(i=0;i<NN;i++){gr=Math.round(20+230*T[i]);p=i*4;d[p]=gr;d[p+1]=gr;d[p+2]=gr;d[p+3]=255;}ctx.putImageData(id,0,0);
+  d=cvs('c2',h2);for(j=0;j<h2;j++)for(i=0;i<h2;i++){k=((j-q+N)%N)*N+((i-q+N)%N);v=(Math.log(IF[k]/IF[0]+1e-9)/Math.LN10+7)/7;v=Math.max(0,Math.min(1,v));gr=Math.round(255*v);p=(j*h2+i)*4;d[p]=gr;d[p+1]=gr;d[p+2]=gr;d[p+3]=255;}ctx.putImageData(id,0,0);
+  d=cvs('c3',h2);var span=Math.max(0.05,Math.abs(t0));
+  for(j=0;j<h2;j++)for(i=0;i<h2;i++){k=((j-q+N)%N)*N+((i-q+N)%N);v=Math.max(-1,Math.min(1,th[k]/span));p=(j*h2+i)*4;d[p]=Math.round(120+110*Math.max(0,v));d[p+1]=Math.round(120-60*Math.abs(v));d[p+2]=Math.round(120+110*Math.max(0,-v));d[p+3]=255;}
+  ctx.putImageData(id,0,0);
+  var ry=Math.round(+$('row').value/100*(N-1));
+  function mapImg(n,arr,ref){var dd=cvs(n,N),vv,g2_;for(i=0;i<NN;i++){vv=(arr[i]-ref)/(arr[i]+ref+1e-12);g2_=Math.max(0,Math.min(255,Math.round(128*(1+vv))));p=i*4;dd[p]=g2_;dd[p+1]=g2_;dd[p+2]=g2_;dd[p+3]=255;}
+    ctx.putImageData(id,0,0);ctx.strokeStyle='#F2A63B';ctx.lineWidth=Math.max(1,N/128);ctx.beginPath();ctx.moveTo(0,ry+0.5);ctx.lineTo(N,ry+0.5);ctx.stroke();}
+  mapImg('c4',Bf,sB.Io);mapImg('c5',Ii,Io);
+  var pc=[],bf=[],mx=1.5;
+  for(i=0;i<N;i++){v=Ii[ry*N+i]/Io;pc.push(v);bf.push(Bf[ry*N+i]/sB.Io);if(v>mx)mx=v;}
+  lastRow={pc:pc,bf:bf,mx:Math.min(6,mx*1.08)};
+  drawProfile();drawSweep();
+  var pe='',ex,ey,tt;
+  for(i=0;i<=60;i++){tt=2*PI*i/60;ex=J.Exr*Math.cos(tt)+J.Exi*Math.sin(tt);ey=J.Eyr*Math.cos(tt)+J.Eyi*Math.sin(tt);pe+=(i?'L':'M')+(60+44*ex).toFixed(1)+' '+(60-44*ey).toFixed(1);}
+  $('pe').setAttribute('d',pe+'Z');
+  $('sp').textContent=wp===0?'off':(wp===1?'HWP ':'QWP ')+wb+'°';
+  $('sf').textContent={none:'none',zp:'Zernike +π/2',zm:'Zernike −π/2',dye:'dye-doped LC',tn:'twisted-nematic LC'}[fl];
+  $('k1').textContent=Math.round(J.Ix*100)+'% / '+Math.round(J.Iy*100)+'%';
+  $('k2').textContent=fl==='none'?'0 (no filter)':fmt(t0,2)+' rad';
+  $('k3').textContent=(IF[0]/tot*100).toFixed(1)+'%';
+  $('k4').textContent=fmt(phiMax,2)+' rad';
+  $('k5').textContent=(fillN/NN).toFixed(2);
+  $('k6').textContent=fmt(sI.C,2);$('k7').textContent=fmt(sB.C,2);
+  $('nt').textContent=NOTES[fl];
+}
+function run(full){if(full||!haveObj){obj();haveObj=true;}render();}
+function sched(full){pendFull=pendFull||full;if(!raf){raf=requestAnimationFrame(function(){raf=0;var f=pendFull;pendFull=0;run(f);});}}
+
+/* ---------- presets, upload ---------- */
+var PRE={cell:[3,0.03,1,30,0],onion:[3,0.03,1,40,0],para:[3,0.03,1,30,0],pool:[0.316,0.5,-1,32,0],my:[3,0.03,1,60,0]};
+function applyPreset(s){var p=PRE[s];$('tm').value=p[0];$('dn').value=p[1];$('sgn').value=p[2];$('sz').value=p[3];$('abs').value=p[4];$('imgopts').hidden=(s!=='my');}
+function loadFile(f){
+  if(!f)return;
+  if(!/^image\//.test(f.type)){$('fileinfo').textContent='That file is not an image. Use a PNG, JPEG, GIF or WebP file.';return;}
+  var url=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){userImg=im;userName=f.name||'Pasted image';
+    $('src').querySelector('option[value="my"]').disabled=false;$('src').value='my';applyPreset('my');sched(1);};
+  im.onerror=function(){$('fileinfo').textContent='The browser could not read that image. Try a PNG or JPEG.';};
+  im.src=url;
+}
+$('file').addEventListener('change',function(e){loadFile(e.target.files&&e.target.files[0]);});
+var dz=$('drop');
+['dragenter','dragover'].forEach(function(n){dz.addEventListener(n,function(e){e.preventDefault();dz.classList.add('over');});});
+['dragleave','drop'].forEach(function(n){dz.addEventListener(n,function(e){e.preventDefault();dz.classList.remove('over');});});
+dz.addEventListener('drop',function(e){loadFile(e.dataTransfer&&e.dataTransfer.files[0]);});
+window.addEventListener('dragover',function(e){e.preventDefault();});
+window.addEventListener('drop',function(e){e.preventDefault();});
+document.addEventListener('paste',function(e){var it=e.clipboardData&&e.clipboardData.items,i;if(!it)return;for(i=0;i<it.length;i++){if(it[i].kind==='file'&&/^image\//.test(it[i].type)){loadFile(it[i].getAsFile());e.preventDefault();return;}}});
+
+/* ---------- controls ---------- */
+['tm','dn','sgn','sz','abs','gr','mode','bgs','smo','gam','tap'].forEach(function(id){
+  $(id).addEventListener('input',function(){sched(1);});$(id).addEventListener('change',function(){sched(1);});});
+['wp','wb','we','fl','pw','sg','row'].forEach(function(id){
+  $(id).addEventListener('input',function(){sched(0);});$(id).addEventListener('change',function(){sched(0);});});
+$('src').addEventListener('change',function(){applyPreset($('src').value);sched(1);});
+
+var playT=0;
+$('play').addEventListener('click',function(){
+  var b=$('play');
+  if(playT){clearInterval(playT);playT=0;b.setAttribute('aria-pressed','false');b.textContent='Sweep β';return;}
+  b.setAttribute('aria-pressed','true');b.textContent='Stop';
+  playT=setInterval(function(){var v=+$('wb').value+2;if(v>90)v=0;$('wb').value=v;sched(0);},140);
+});
+$('sw').addEventListener('click',function(){
+  $('swnote').textContent='Computing…';
+  setTimeout(function(){
+    var wp=+$('wp').value,we=+$('we').value,fl=$('fl').value,pw=+$('pw').value,sg=+$('sg').value,sh=shapeFor(fl,sg),bs=[],cs_=[],b;
+    for(b=0;b<=90;b+=3){var J=jones(wp,b,we);runFilter(theta0(fl,pw,J),sh);bs.push(b);cs_.push(stats(Ii).C);}
+    lastSweep={bs:bs,cs:cs_};
+    $('swnote').textContent=(wp===0||fl==='none'||fl==='zp'||fl==='zm'||fl==='tn')?'This filter does not depend on the plate, so the curve is flat. Choose the dye-doped LC with a waveplate.':'Done. The vertical line marks the current angle.';
+    render();
+  },30);
+});
+var mq=window.matchMedia('(prefers-color-scheme: dark)');
+if(mq.addEventListener)mq.addEventListener('change',function(){drawProfile();drawSweep();});
+new MutationObserver(function(){drawProfile();drawSweep();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+applyPreset('cell');
+run(1);
+</script>
+
+</body></html>
